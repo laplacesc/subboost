@@ -15,8 +15,8 @@
 
 ## 4. 部署
 
-- [ ] 4.1 构建包含修复的 app 镜像，并在 192.168.31.2 上更新 `docker-compose.fork.yml` 的镜像 tag；验证 `docker ps` 中 app 使用新 tag
-- [ ] 4.2 在 192.168.31.2 的 `/mnt/mmc1-4/subboost/docker-compose.yml` 中，给 cron `curl` 加 `-m 600`，然后执行 `docker compose up -d cron`；验证 `docker inspect subboost-cron-1` 的命令包含 `-m 600`
+- [x] 4.1 构建包含修复的 app 镜像，并在 192.168.31.2 上更新 `docker-compose.fork.yml` 的镜像 tag；验证 `docker ps` 中 app 使用新 tag
+- [x] 4.2 在 192.168.31.2 的 `/mnt/mmc1-4/subboost/docker-compose.yml` 中，给 cron `curl` 加 `-m 600`，然后执行 `docker compose up -d cron`；验证 `docker inspect subboost-cron-1` 的命令包含 `-m 600`
 - [ ] 4.3 等待订阅到期（间隔 43200s）后检查 cron 日志出现 `updated` 大于等于 1，DB 中 `lastAttemptedAt` 非空
 
 ## Workflow follow-up
