@@ -7,6 +7,7 @@ import { AccountProfileCard } from "@local/components/account-profile-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@subboost/ui/components/ui/card";
 import { SwitchField } from "@subboost/ui/components/ui/switch-field";
 import { useUserStore } from "@subboost/ui/store/user-store";
+import { LocalUpdateCard } from "@local/components/local-update-card";
 
 export default function SettingsPage() {
   const { user, fetchUser, logout } = useUserStore();
@@ -94,6 +95,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        {user?.isAdmin && <LocalUpdateCard />}
         <AccountProfileCard user={user} onLogout={() => void handleLogout()} />
 
         {user?.isAdmin && (

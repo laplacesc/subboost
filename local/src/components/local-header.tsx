@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Header, type HeaderBrandBadge } from "@subboost/ui/components/layout/header";
+import { useUserStore } from "@subboost/ui/store/user-store";
 
 type LatestReleaseStatus = {
   hasUpdate?: unknown;
@@ -34,6 +35,7 @@ function buildNewReleaseBadge(status: LatestReleaseStatus | null): HeaderBrandBa
 const ACCOUNT_ADMIN_MENU_ITEM = { href: "/dashboard/accounts", label: "账户管理" };
 
 export function LocalHeader() {
+  const user = useUserStore((state) => state.user);
   const [newReleaseBadge, setNewReleaseBadge] = React.useState<HeaderBrandBadge | null>(null);
 
   React.useEffect(() => {
@@ -63,5 +65,8 @@ export function LocalHeader() {
     };
   }, []);
 
-  return <Header mode="local" extraBrandBadge={newReleaseBadge} privilegedMenuItem={ACCOUNT_ADMIN_MENU_ITEM} />;
+  const badge = user?.isAdmin && newReleaseBadge
+    ? { ...newReleaseBadge, href: "/dashboard/settings#system-update", external: false }
+    : newReleaseBadge;
+  return <Header mode="local" extraBrandBadge={badge} privilegedMenuItem={ACCOUNT_ADMIN_MENU_ITEM} />;
 }
