@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { request as httpRequest, type IncomingHttpHeaders, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { pipeline, type Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 export class ResponseTooLargeError extends Error {
@@ -26,15 +27,18 @@ function normalizeHeaders(headers: IncomingHttpHeaders): Record<string, string> 
   return out;
 }
 
+function createDecoder(encoding: string): Transform | null {
+  if (encoding === "gzip" || encoding === "x-gzip") return createGunzip();
+  if (encoding === "deflate") return createInflate();
+  if (encoding === "br") return createBrotliDecompress();
+  return null;
+}
+
 async function readLimitedBodyBytes(response: IncomingMessage, maxBytes: number): Promise<Buffer> {
-  const encoding = String(response.headers["content-encoding"] || "").trim().toLowerCase();
-  const decoded = encoding === "gzip" || encoding === "x-gzip"
-    ? response.pipe(createGunzip())
-    : encoding === "deflate"
-      ? response.pipe(createInflate())
-      : encoding === "br"
-        ? response.pipe(createBrotliDecompress())
-        : response;
+  const decoder = createDecoder(String(response.headers["content-encoding"] || "").trim().toLowerCase());
+  // pipeline (not pipe) forwards an aborted or truncated response to the decoder; with pipe the
+  // decoder never ends and the read below waits forever.
+  const decoded = decoder ? pipeline(response, decoder, () => undefined) : response;
 
   const chunks: Buffer[] = [];
   let total = 0;

@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { gzipSync, zstdCompressSync } from "node:zlib";
+import { createGzip, gzipSync, zstdCompressSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requestPinnedText, ResponseTooLargeError } from "./pinned-http";
 
@@ -12,6 +12,14 @@ describe("pinned local HTTP transport", () => {
   beforeAll(async () => {
     server = createServer((request, response) => {
       observedHost = request.headers.host || "";
+      if (request.url === "/stall") {
+        response.writeHead(200, { "Content-Type": "text/plain", "Content-Encoding": "gzip" });
+        const gzip = createGzip();
+        gzip.pipe(response);
+        gzip.write("ss://partial");
+        gzip.flush();
+        return;
+      }
       const body = request.url === "/rules.mrs" ? mrs : request.url === "/large" ? "x".repeat(2048) : "ss://node";
       response.writeHead(200, {
         "Content-Type": "text/plain",
@@ -26,6 +34,7 @@ describe("pinned local HTTP transport", () => {
   });
 
   afterAll(async () => {
+    server.closeAllConnections();
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   });
 
@@ -66,4 +75,15 @@ describe("pinned local HTTP transport", () => {
     });
     expect(response.contentBytes).toEqual(mrs);
   });
+
+  it("rejects when a compressed response stalls and the request is aborted", async () => {
+    await expect(requestPinnedText({
+      url: `http://example.test:${port}/stall`,
+      addresses: ["127.0.0.1"],
+      method: "GET",
+      userAgent: "SubBoost Test",
+      maxBytes: 1024,
+      signal: AbortSignal.timeout(200),
+    })).rejects.toThrow();
+  }, 3000);
 });
