@@ -216,24 +216,30 @@ jobs:
           IMAGE_NAME: ${{ needs.meta.outputs.image_name }}
         run: |
           set -euo pipefail
-          notes_file="${RUNNER_TEMP}/dev-release-notes.md"
+          notes_file="docs/releases/dev.md"
           cat > "$notes_file" <<EOF
-          Automated dev prerelease for ryan/dev.
+          # dev — $(date -u +%F)
 
-          - Commit: ${GITHUB_SHA}
-          - Image tag: ${IMAGE_NAME}:dev
-          - Image digest: ${IMAGE_NAME}@${IMAGE_DIGEST}
+          ## 重点变化
+          - 跟随 \`ryan/dev\` 分支的自动预发布，内容会被后续构建覆盖，不是稳定版本。
+          - 提交：${GITHUB_SHA}
+          - 镜像标签：\`${IMAGE_NAME}:dev\`
+          - 镜像摘要：\`${IMAGE_NAME}@${IMAGE_DIGEST}\`
 
-          This mutable prerelease follows ryan/dev and is not a stable release announcement.
+          ## 贡献者
+          本次构建由 @${GITHUB_ACTOR} 触发。查看 [完整变更日志](https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA})。
           EOF
+          title="$(node scripts/check-release-notes.mjs dev)"
+          (cd dist/release-assets && sha256sum release.json install.sh docker-compose.image.yml subboost-manager > SHA256SUMS.txt)
 
           if gh release view dev >/dev/null 2>&1; then
             gh release edit dev \
-              --title "SubBoost dev" \
+              --title "$title" \
               --notes-file "$notes_file" \
               --prerelease \
               --draft=false
             gh release upload dev \
+              dist/release-assets/SHA256SUMS.txt \
               dist/release-assets/release.json \
               dist/release-assets/install.sh \
               dist/release-assets/docker-compose.image.yml \
@@ -241,11 +247,12 @@ jobs:
               --clobber
           else
             gh release create dev \
-              --title "SubBoost dev" \
+              --title "$title" \
               --notes-file "$notes_file" \
               --prerelease \
               --latest=false \
               --verify-tag \
+              dist/release-assets/SHA256SUMS.txt \
               dist/release-assets/release.json \
               dist/release-assets/install.sh \
               dist/release-assets/docker-compose.image.yml \
