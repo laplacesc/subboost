@@ -1,10 +1,102 @@
-# SubBoost 自用 Fork 说明
+# SubBoost Fork _(subboost)_
+
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
+
+自托管的 SubBoost fork，用于 Clash/Mihomo 订阅，支持 GitHub 登录和账户分级
 
 [English](README.md) | 简体中文
 
 本仓库（[laplacesc/subboost](https://github.com/laplacesc/subboost)）基于官方 [SubBoost](https://subboost.org/) 2.12.0，在自托管版（`local/`）上增加 GitHub 登录、账户等级和账户管理。仅供自用。
 
 官方原有的说明见 [README.md](../README.md) / [README-CN.md](../README-CN.md)，这两个文件不做修改。
+
+## 目录
+
+- [安装](#安装)
+- [使用](#使用)
+- [相对官方的改动](#相对官方的改动)
+- [与官方保持易于合并](#与官方保持易于合并)
+- [维护者](#维护者)
+- [贡献](#贡献)
+- [许可证](#许可证)
+
+## 安装
+
+本 fork **不能**用官方镜像或 `subboost update` 部署，否则会回到官方版本，并且官方版本无法读取迁移后的账户结构。只能从本仓库源码构建。
+
+```bash
+git clone https://github.com/laplacesc/subboost.git
+cd subboost
+```
+
+### 依赖
+
+- 部署主机上安装 Docker 和 Docker Compose 插件
+- 开发机上安装 Docker Buildx（仅方式二）
+
+### 方式一：在部署主机上从源码构建
+
+完整步骤（新实例初始化、配置 GitHub OAuth App、升级已有实例、回退）见 [docs/fork-self-hosting.md](../docs/fork-self-hosting.md)。核心命令：
+
+```bash
+docker compose -p subboost --env-file .env \
+  -f local/docker-compose.yml -f local/docker-compose.fork.yml up -d --build
+```
+
+### 方式二：本机构建镜像后传到低配主机
+
+部署主机内存或磁盘不够构建时（例如 2 GB 内存的 ARM 软路由），在开发机上交叉构建，再传过去：
+
+```bash
+# 开发机，仓库根目录
+docker buildx build --platform linux/arm64 -f local/Dockerfile \
+  -t subboost-fork:<版本> --load .
+docker save subboost-fork:<版本> | gzip | ssh <主机> 'gunzip | docker load'
+```
+
+在部署主机的 Compose 目录里（与官方 `docker-compose.yml` 放在一起）新建 `docker-compose.fork.yml`：
+
+```yaml
+services:
+  app:
+    image: subboost-fork:<版本>
+    environment:
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+```
+
+沿用已有实例的 Compose 项目名、数据卷和 `.env`。先按[升级指南](../docs/fork-self-hosting.md#升级已有实例和回退)停止旧版 `app` 和 `cron`、备份配置和数据库，再启动：
+
+```bash
+docker compose -p subboost --env-file .env \
+  -f docker-compose.yml -f docker-compose.fork.yml up -d app cron
+```
+
+容器启动时会自动执行迁移。确认密码登录、原有订阅链接都正常后，再在 `.env` 中填写 `GITHUB_OAUTH_CLIENT_ID` 和 `GITHUB_OAUTH_CLIENT_SECRET`，并重新执行上面的 `up -d app`。OAuth App 的回调地址为 `${APP_URL}/api/auth/github/callback`。
+
+### 更新
+
+升级时用新代码重新构建镜像、换一个标签，修改 `docker-compose.fork.yml` 中的 `image` 后执行同样的命令。回退方法见 [docs/fork-self-hosting.md](../docs/fork-self-hosting.md#升级已有实例和回退)：只换回旧镜像不够，需要恢复升级前的数据库备份。
+
+### 注意事项
+
+- 开启 GitHub 登录后，任何能完成 GitHub 授权的人都可以注册（Level 1）。等级只限制资源数量，不是注册白名单。
+- `.env` 中有 OAuth Secret 和应用密钥，权限设为 `600`，不要提交到仓库。
+
+## 使用
+
+新实例打开下面的地址初始化密码管理员；升级实例沿用原密码和会话。配置项和启用 GitHub 登录的方法见 [docs/fork-self-hosting.md](../docs/fork-self-hosting.md)。
+
+```text
+${APP_URL}/login#setup-token=<LOCAL_SETUP_TOKEN>
+```
+
+在仓库根目录查看应用日志：
+
+```bash
+docker compose -p subboost --env-file .env \
+  -f local/docker-compose.yml -f local/docker-compose.fork.yml logs app
+```
 
 ## 相对官方的改动
 
@@ -68,53 +160,14 @@ npm run test:unit
 
 涉及数据库的测试需要一个 PostgreSQL，通过 `MIGRATION_TEST_DATABASE_URL` 传入，例如 `postgresql://sb:sb@localhost:55432/postgres`。
 
-## 部署
+## 维护者
 
-本 fork **不能**用官方镜像或 `subboost update` 部署，否则会回到官方版本，并且官方版本无法读取迁移后的账户结构。只能从本仓库源码构建。
+[@laplacesc](https://github.com/laplacesc)
 
-### 方式一：在部署主机上从源码构建
+## 贡献
 
-完整步骤（新实例初始化、配置 GitHub OAuth App、升级已有实例、回退）见 [docs/fork-self-hosting.md](../docs/fork-self-hosting.md)。核心命令：
+本 fork 未开启 Issues。上游产品问题请到 [SubBoost/subboost](https://github.com/SubBoost/subboost/issues) 提问；本 fork 相关问题请联系 [@laplacesc](https://github.com/laplacesc)。接受针对本 fork 特有改动的 PR；提交前请运行 `npm run typecheck` 和 `npm run test:unit`。
 
-```bash
-docker compose -p subboost --env-file .env \
-  -f local/docker-compose.yml -f local/docker-compose.fork.yml up -d --build
-```
+## 许可证
 
-### 方式二：本机构建镜像后传到低配主机
-
-部署主机内存或磁盘不够构建时（例如 2 GB 内存的 ARM 软路由），在开发机上交叉构建，再传过去：
-
-```bash
-# 开发机，仓库根目录
-docker buildx build --platform linux/arm64 -f local/Dockerfile \
-  -t subboost-fork:<版本> --load .
-docker save subboost-fork:<版本> | gzip | ssh <主机> 'gunzip | docker load'
-```
-
-在部署主机的 Compose 目录里（与官方 `docker-compose.yml` 放在一起）新建 `docker-compose.fork.yml`：
-
-```yaml
-services:
-  app:
-    image: subboost-fork:<版本>
-    environment:
-      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
-      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
-```
-
-沿用已有实例的 Compose 项目名、数据卷和 `.env`。先按[升级指南](../docs/fork-self-hosting.md#升级已有实例和回退)停止旧版 `app` 和 `cron`、备份配置和数据库，再启动：
-
-```bash
-docker compose -p subboost --env-file .env \
-  -f docker-compose.yml -f docker-compose.fork.yml up -d app cron
-```
-
-容器启动时会自动执行迁移。确认密码登录、原有订阅链接都正常后，再在 `.env` 中填写 `GITHUB_OAUTH_CLIENT_ID` 和 `GITHUB_OAUTH_CLIENT_SECRET`，并重新执行上面的 `up -d app`。OAuth App 的回调地址为 `${APP_URL}/api/auth/github/callback`。
-
-升级时用新代码重新构建镜像、换一个标签，修改 `docker-compose.fork.yml` 中的 `image` 后执行同样的命令。回退方法见 [docs/fork-self-hosting.md](../docs/fork-self-hosting.md#升级已有实例和回退)：只换回旧镜像不够，需要恢复升级前的数据库备份。
-
-### 注意事项
-
-- 开启 GitHub 登录后，任何能完成 GitHub 授权的人都可以注册（Level 1）。等级只限制资源数量，不是注册白名单。
-- `.env` 中有 OAuth Secret 和应用密钥，权限设为 `600`，不要提交到仓库。
+[AGPL-3.0-only](../LICENSE) © [SubBoost](https://github.com/SubBoost/subboost)

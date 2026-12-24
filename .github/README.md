@@ -1,10 +1,102 @@
-# SubBoost Personal Fork Notes
+# SubBoost Fork _(subboost)_
 
-English | [简体中文](README.zh-CN.md)
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
+
+Self-hosted SubBoost fork for Clash/Mihomo subscriptions with GitHub sign-in and account tiers
+
+English | [简体中文](README.zh.md)
 
 This repository ([laplacesc/subboost](https://github.com/laplacesc/subboost)) is based on the official [SubBoost](https://subboost.org/) 2.12.0 and adds GitHub sign-in, account levels and account management to the self-hosted edition (`local/`). It is for personal use only.
 
 For the original official documentation, see [README.md](../README.md) / [README-CN.md](../README-CN.md). Those two files are not modified.
+
+## Table of Contents
+
+- [Install](#install)
+- [Usage](#usage)
+- [Changes from upstream](#changes-from-upstream)
+- [Keeping upstream merges easy](#keeping-upstream-merges-easy)
+- [Maintainers](#maintainers)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Install
+
+This fork **cannot** be deployed with the official images or `subboost update`; doing so reverts to the official version, which cannot read the migrated account structure. It can only be built from this repository's source.
+
+```bash
+git clone https://github.com/laplacesc/subboost.git
+cd subboost
+```
+
+### Dependencies
+
+- Docker and the Docker Compose plugin on the deployment host
+- Docker Buildx on the development machine (option 2 only)
+
+### Option 1: Build from source on the deployment host
+
+For the complete steps (initializing a new instance, configuring the GitHub OAuth App, upgrading an existing instance, rolling back), see [docs/fork-self-hosting.md](../docs/fork-self-hosting.md). Core command:
+
+```bash
+docker compose -p subboost --env-file .env \
+  -f local/docker-compose.yml -f local/docker-compose.fork.yml up -d --build
+```
+
+### Option 2: Build the image locally and transfer it to a low-spec host
+
+When the deployment host does not have enough memory or disk to build (for example, an ARM soft router with 2 GB of memory), cross-build on a development machine and transfer the image over:
+
+```bash
+# on the dev machine, from the repository root
+docker buildx build --platform linux/arm64 -f local/Dockerfile \
+  -t subboost-fork:<version> --load .
+docker save subboost-fork:<version> | gzip | ssh <host> 'gunzip | docker load'
+```
+
+In the Compose directory on the deployment host (next to the official `docker-compose.yml`), create `docker-compose.fork.yml`:
+
+```yaml
+services:
+  app:
+    image: subboost-fork:<version>
+    environment:
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+```
+
+Reuse the existing instance's Compose project name, data volumes and `.env`. First follow the [upgrade guide](../docs/fork-self-hosting.md#升级已有实例和回退) to stop the old `app` and `cron` and back up the configuration and database, then start:
+
+```bash
+docker compose -p subboost --env-file .env \
+  -f docker-compose.yml -f docker-compose.fork.yml up -d app cron
+```
+
+Migrations run automatically when the container starts. After confirming that password sign-in and existing subscription links work, fill in `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in `.env` and run the `up -d app` command above again. The OAuth App callback URL is `${APP_URL}/api/auth/github/callback`.
+
+### Updating
+
+To upgrade, rebuild the image from the new code with a different tag, change `image` in `docker-compose.fork.yml`, and run the same command. For rolling back, see [docs/fork-self-hosting.md](../docs/fork-self-hosting.md#升级已有实例和回退): switching back to the old image is not enough; you need to restore the pre-upgrade database backup.
+
+### Notes
+
+- Once GitHub sign-in is enabled, anyone who can complete GitHub authorization can register (Level 1). Levels only limit resource counts; they are not a registration allowlist.
+- `.env` contains the OAuth Secret and application keys; set its permissions to `600` and do not commit it to the repository.
+
+## Usage
+
+On a new instance, open the following URL to initialize the password administrator; an upgraded instance keeps its existing password and sessions. [docs/fork-self-hosting.md](../docs/fork-self-hosting.md) covers configuration and enabling GitHub sign-in.
+
+```text
+${APP_URL}/login#setup-token=<LOCAL_SETUP_TOKEN>
+```
+
+View the application logs from the repository root:
+
+```bash
+docker compose -p subboost --env-file .env \
+  -f local/docker-compose.yml -f local/docker-compose.fork.yml logs app
+```
 
 ## Changes from upstream
 
@@ -68,53 +160,14 @@ npm run test:unit
 
 Tests involving the database need a PostgreSQL instance, passed in through `MIGRATION_TEST_DATABASE_URL`, for example `postgresql://sb:sb@localhost:55432/postgres`.
 
-## Deployment
+## Maintainers
 
-This fork **cannot** be deployed with the official images or `subboost update`; doing so reverts to the official version, which cannot read the migrated account structure. It can only be built from this repository's source.
+[@laplacesc](https://github.com/laplacesc)
 
-### Option 1: Build from source on the deployment host
+## Contributing
 
-For the complete steps (initializing a new instance, configuring the GitHub OAuth App, upgrading an existing instance, rolling back), see [docs/fork-self-hosting.md](../docs/fork-self-hosting.md). Core command:
+Issues are disabled on this fork. Ask questions about the upstream product at [SubBoost/subboost](https://github.com/SubBoost/subboost/issues); ask questions about this fork via [@laplacesc](https://github.com/laplacesc). Pull requests for fork-specific changes are accepted; run `npm run typecheck` and `npm run test:unit` first.
 
-```bash
-docker compose -p subboost --env-file .env \
-  -f local/docker-compose.yml -f local/docker-compose.fork.yml up -d --build
-```
+## License
 
-### Option 2: Build the image locally and transfer it to a low-spec host
-
-When the deployment host does not have enough memory or disk to build (for example, an ARM soft router with 2 GB of memory), cross-build on a development machine and transfer the image over:
-
-```bash
-# on the dev machine, from the repository root
-docker buildx build --platform linux/arm64 -f local/Dockerfile \
-  -t subboost-fork:<version> --load .
-docker save subboost-fork:<version> | gzip | ssh <host> 'gunzip | docker load'
-```
-
-In the Compose directory on the deployment host (next to the official `docker-compose.yml`), create `docker-compose.fork.yml`:
-
-```yaml
-services:
-  app:
-    image: subboost-fork:<version>
-    environment:
-      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
-      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
-```
-
-Reuse the existing instance's Compose project name, data volumes and `.env`. First follow the [upgrade guide](../docs/fork-self-hosting.md#升级已有实例和回退) to stop the old `app` and `cron` and back up the configuration and database, then start:
-
-```bash
-docker compose -p subboost --env-file .env \
-  -f docker-compose.yml -f docker-compose.fork.yml up -d app cron
-```
-
-Migrations run automatically when the container starts. After confirming that password sign-in and existing subscription links work, fill in `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in `.env` and run the `up -d app` command above again. The OAuth App callback URL is `${APP_URL}/api/auth/github/callback`.
-
-To upgrade, rebuild the image from the new code with a different tag, change `image` in `docker-compose.fork.yml`, and run the same command. For rolling back, see [docs/fork-self-hosting.md](../docs/fork-self-hosting.md#升级已有实例和回退): switching back to the old image is not enough; you need to restore the pre-upgrade database backup.
-
-### Notes
-
-- Once GitHub sign-in is enabled, anyone who can complete GitHub authorization can register (Level 1). Levels only limit resource counts; they are not a registration allowlist.
-- `.env` contains the OAuth Secret and application keys; set its permissions to `600` and do not commit it to the repository.
+[AGPL-3.0-only](../LICENSE) © [SubBoost](https://github.com/SubBoost/subboost)
