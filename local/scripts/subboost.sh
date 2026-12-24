@@ -44,6 +44,16 @@ grant_install_owner_read() {
 }
 install_secret_file() { atomic_install_file "$1" "$2" 600; }
 
+install_with_mode() {
+  local mode="$1" source="$2" destination="$3"
+  if command -v install >/dev/null 2>&1; then
+    sudo_do install -m "$mode" "$source" "$destination"
+  else
+    # OpenWrt has no install(1); umask 077 keeps the copy private until chmod.
+    sudo_do rm -f -- "$destination" && sudo_do cp -- "$source" "$destination" && sudo_do chmod "$mode" "$destination"
+  fi
+}
+
 docker_runner() {
   if docker info >/dev/null 2>&1; then
     printf 'docker\n'
@@ -95,7 +105,8 @@ load_env() {
   set +a
 }
 
-temp_directory_identity() { stat -c '%d:%i' -- "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null; }
+# OpenWrt has no stat(1), so fall back to the inode alone.
+temp_directory_identity() { stat -c '%d:%i' -- "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null || ls -di -- "$1" 2>/dev/null | awk '{print $1}'; }
 prepare_temp_directory() {
   if [ -z "$TMP_DIR" ]; then
     TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/subboost-manager.XXXXXXXXXX")" || die "Cannot create private temporary directory."
@@ -228,7 +239,7 @@ stage_install_file() {
   local destination="$2"
   local mode="$3"
   local staged="${destination}.candidate.$$"
-  sudo_do install -m "$mode" "$source" "$staged" || return 1
+  install_with_mode "$mode" "$source" "$staged" || return 1
   if [ "$mode" = "600" ]; then
     if [ -f "$WEB_UPDATE_OWNER" ]; then grant_install_owner_read "$staged"
     elif ! is_root; then sudo_do chown "$(id -u):$(id -g)" "$staged"; fi
@@ -245,7 +256,7 @@ create_verified_dump() {
   local partial="${output}.partial"
   local -a dump_status verify_status
   prepare_private_directory "$(dirname "$output")"
-  sudo_do install -m 600 /dev/null "$partial"
+  install_with_mode 600 /dev/null "$partial"
   set +e
   compose exec -T db pg_dump -Fc -U "${POSTGRES_USER:-subboost}" -d "${POSTGRES_DB:-subboost}" | sudo_do tee "$partial" >/dev/null
   dump_status=("${PIPESTATUS[@]}")

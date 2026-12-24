@@ -22,7 +22,7 @@ For the original official documentation, see [README.md](../README.md) / [README
 
 ## Install
 
-This fork **cannot** be deployed with the official images or `subboost update`; doing so reverts to the official version, which cannot read the migrated account structure. It can only be built from this repository's source.
+**Do not** deploy this fork with the upstream `SubBoost/subboost` images, installer or update source; doing so reverts to the official version, which cannot read the migrated account structure. Instances installed with `install.sh` from this repository's [Releases](https://github.com/laplacesc/subboost/releases) upgrade with `subboost update`. On any other instance, first make sure `SUBBOOST_RELEASE_URL` in `.env` points to `laplacesc/subboost`. The steps below build from source.
 
 ```bash
 git clone https://github.com/laplacesc/subboost.git
@@ -139,7 +139,7 @@ docker compose -p subboost --env-file .env \
 - Put new features in new files where possible, and mark new code files with `Fork extension` at the top.
 - Make only small, necessary changes to existing official files: inserting entry points, passing `ownerId`, and calling quota checks.
 - Only one line in the shared packages was changed: the public publishing toggle in `packages/ui/src/templates/template-upload-dialog.tsx` got a `showVisibilityControls &&` condition.
-- Deployment differences live in a separate override file, `local/docker-compose.fork.yml`; the official `local/docker-compose.yml`, install script and update script are not modified.
+- For source builds, deployment differences live in a separate override file, `local/docker-compose.fork.yml`; the official `local/docker-compose.yml` is not modified. The Release Compose file, `local/docker-compose.image.yml`, includes the GitHub sign-in settings directly.
 - Design and requirements are recorded in `openspec/specs/local-*` and `openspec/changes/archive/2026-11-25-add-github-account-levels/`.
 
 To merge upstream updates:

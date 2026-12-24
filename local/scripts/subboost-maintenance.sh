@@ -14,7 +14,7 @@ backup_cmd() {
   db_out="$BACKUP_DIR/subboost-$stamp.dump"
   env_out="$BACKUP_DIR/subboost-$stamp.env"
   create_verified_dump "$db_out"
-  sudo_do install -m 600 "$ENV_FILE" "$env_out"
+  install_with_mode 600 "$ENV_FILE" "$env_out"
   grant_install_owner_read "$env_out"
 
   shopt -s nullglob
@@ -57,7 +57,8 @@ check_web_update_config() {
     case "$key" in
       SUBBOOST_IMAGE|SUBBOOST_CANDIDATE_IMAGE|SUBBOOST_RELEASE_URL|SUBBOOST_COMPOSE_URL|SUBBOOST_MANAGER_URL|\
       SUBBOOST_PORT|SUBBOOST_BIND_ADDRESS|SUBBOOST_BACKUP_RETENTION_COUNT|SUBBOOST_LOG_TAIL|APP_URL|TRUST_PROXY_HEADERS|\
-      POSTGRES_DB|POSTGRES_USER|POSTGRES_PASSWORD|DATABASE_URL|ENCRYPTION_KEY|JWT_SECRET|CRON_SECRET|LOCAL_SETUP_TOKEN) ;;
+      POSTGRES_DB|POSTGRES_USER|POSTGRES_PASSWORD|DATABASE_URL|ENCRYPTION_KEY|JWT_SECRET|CRON_SECRET|LOCAL_SETUP_TOKEN|\
+      GITHUB_OAUTH_CLIENT_ID|GITHUB_OAUTH_CLIENT_SECRET) ;;
       *) die "Unsupported environment setting for web updates: $key" ;;
     esac
     [[ "$record" = *=* && "$value" =~ $literal ]] ||

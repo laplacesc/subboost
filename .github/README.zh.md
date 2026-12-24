@@ -22,7 +22,7 @@
 
 ## 安装
 
-本 fork **不能**用官方镜像或 `subboost update` 部署，否则会回到官方版本，并且官方版本无法读取迁移后的账户结构。只能从本仓库源码构建。
+**不要**用上游 `SubBoost/subboost` 的镜像、安装脚本或更新源部署本 fork，否则会回到官方版本，并且官方版本无法读取迁移后的账户结构。用本仓库 [Releases](https://github.com/laplacesc/subboost/releases) 的 `install.sh` 安装的实例，用 `subboost update` 升级；其他实例执行前，先确认 `.env` 中的 `SUBBOOST_RELEASE_URL` 指向 `laplacesc/subboost`。以下是从源码构建的步骤。
 
 ```bash
 git clone https://github.com/laplacesc/subboost.git
@@ -139,7 +139,7 @@ docker compose -p subboost --env-file .env \
 - 新功能尽量放在新文件里，新增的代码文件顶部注明 `Fork extension`。
 - 对官方已有文件只做必要的小改动：插入入口、传入 `ownerId`、调用配额检查。
 - 共享包只改了一行：`packages/ui/src/templates/template-upload-dialog.tsx` 中的公开发布开关加上 `showVisibilityControls &&` 条件。
-- 部署差异放在独立的覆盖文件 `local/docker-compose.fork.yml` 中，官方的 `local/docker-compose.yml`、安装脚本和更新脚本均未修改。
+- 源码构建的部署差异放在独立的覆盖文件 `local/docker-compose.fork.yml` 中，官方的 `local/docker-compose.yml` 未修改。Release 使用的 `local/docker-compose.image.yml` 直接包含 GitHub 登录配置。
 - 设计与需求记录在 `openspec/specs/local-*` 和 `openspec/changes/archive/2026-11-25-add-github-account-levels/`。
 
 合并官方更新：

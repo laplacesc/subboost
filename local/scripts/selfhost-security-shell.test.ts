@@ -609,6 +609,47 @@ ENV
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
   }, shellTimeout(20_000));
 
+  it.each(["install.sh", "subboost.sh"])("manages files without stat and install for %s", (script) => {
+    const result = runBash(`
+      set -Eeuo pipefail
+      base="$(mktemp -d)"
+      trap 'rm -rf "$base"' EXIT
+      mkdir -p "$base/tmp"
+      export TMPDIR="$base/tmp" SUBBOOST_SCRIPT_SOURCE_ONLY=1
+      printf 'keep\\n' > "$base/outside"
+      ln -s "$base/outside" "$base/live"
+      load() {
+        source local/scripts/${script}
+        SUBBOOST_SCRIPT_SOURCE_ONLY=0
+        sudo_do() { "$@"; }
+        stat() { return 127; }
+        install() { return 127; }
+        command() { if [ "$*" = "-v install" ]; then return 1; fi; builtin command "$@"; }
+      }
+      (
+        load
+        prepare_temp_directory
+        printf 'secret\\n' > "$TMP_DIR/env"
+        install_with_mode 600 "$TMP_DIR/env" "$base/live"
+        install_with_mode 755 /dev/null "$base/empty"
+      )
+      [ -z "$(find "$TMPDIR" -mindepth 1 -print -quit)" ]
+      [ ! -L "$base/live" ] && [ "$(cat "$base/live")" = secret ] && [ "$(cat "$base/outside")" = keep ]
+      [ -f "$base/empty" ] && [ ! -s "$base/empty" ]
+      ls -l "$base/live" "$base/empty" | cut -c1-10
+      (
+        load
+        prepare_temp_directory
+        mv "$TMP_DIR" "$TMP_DIR.saved"
+        mkdir "$TMP_DIR"
+        printf 'preserve\\n' > "$TMP_DIR/sentinel"
+      )
+      [ "$(cat "$TMPDIR"/subboost-*/sentinel)" = preserve ]
+    `);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    if (process.platform !== "win32") expect(result.stdout.trim().split("\n").sort()).toEqual(["-rw-------", "-rwxr-xr-x"]);
+  }, shellTimeout(20_000));
+
   it("cleans the staged environment when the actual manager entry is interrupted", () => {
     const result = runBash(`
       set -Eeuo pipefail
@@ -672,6 +713,7 @@ SH
       download_to_temp() { cp "$COMPOSE_FILE" "$2"; }
       check() {
         printf 'SUBBOOST_RELEASE_URL=%s/release.json\\nSUBBOOST_COMPOSE_URL=%s/docker-compose.image.yml\\n' "$1" "$2" > "$ENV_FILE"
+        printf 'GITHUB_OAUTH_CLIENT_ID=fixture-id\\nGITHUB_OAUTH_CLIENT_SECRET=fixture-secret\\n' >> "$ENV_FILE"
         if (check_web_update_release) 2>/dev/null; then printf 'accept %s %s\\n' "$1" "$2"; else printf 'reject %s %s\\n' "$1" "$2"; fi
       }
       fork=https://github.com/laplacesc/subboost/releases

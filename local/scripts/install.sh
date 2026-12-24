@@ -51,10 +51,20 @@ prepare_private_directory() {
   if ! is_root; then run_root chown "$(id -u):$(id -g)" "$directory"; fi
 }
 
+install_with_mode() {
+  local mode="$1" source="$2" destination="$3"
+  if command -v install >/dev/null 2>&1; then
+    run_root install -m "$mode" "$source" "$destination"
+  else
+    # OpenWrt has no install(1); umask 077 keeps the copy private until chmod.
+    run_root rm -f -- "$destination" && run_root cp -- "$source" "$destination" && run_root chmod "$mode" "$destination"
+  fi
+}
+
 install_secret_file() {
   local source="$1"
   local destination="$2"
-  run_root install -m 600 "$source" "$destination"
+  install_with_mode 600 "$source" "$destination"
   if ! is_root; then
     run_root chown "$(id -u):$(id -g)" "$destination"
   fi
@@ -156,7 +166,8 @@ resolve_url() {
   esac
 }
 
-temp_directory_identity() { stat -c '%d:%i' -- "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null; }
+# OpenWrt has no stat(1), so fall back to the inode alone.
+temp_directory_identity() { stat -c '%d:%i' -- "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null || ls -di -- "$1" 2>/dev/null | awk '{print $1}'; }
 prepare_temp_directory() {
   if [ -z "$TMP_DIR" ]; then
     TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/subboost-install.XXXXXXXXXX")" || die "Cannot create private temporary directory."
@@ -535,10 +546,10 @@ commit_candidate_install() {
   local staged_env="${live_env}.candidate.$$"
   local staged_compose="${live_compose}.candidate.$$"
   local staged_manager="${SUBBOOST_BIN}.candidate.$$"
-  run_root install -m 600 "$candidate_env" "$staged_env" || return 1
+  install_with_mode 600 "$candidate_env" "$staged_env" || return 1
   if ! is_root; then run_root chown "$(id -u):$(id -g)" "$staged_env" || return 1; fi
-  run_root install -m 644 "$candidate_compose" "$staged_compose" || return 1
-  run_root install -m 755 "$candidate_manager" "$staged_manager" || return 1
+  install_with_mode 644 "$candidate_compose" "$staged_compose" || return 1
+  install_with_mode 755 "$candidate_manager" "$staged_manager" || return 1
   run_root mv -f "$staged_env" "$live_env" || return 1
   run_root mv -f "$staged_compose" "$live_compose" || return 1
   run_root mv -f "$staged_manager" "$SUBBOOST_BIN" || return 1

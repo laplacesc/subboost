@@ -1,6 +1,10 @@
 # Fork 自托管：GitHub 登录与账户等级
 
-本指南只适用于包含 GitHub 账户功能的 fork。使用 fork 源码构建应用，不使用官方镜像或一键安装、更新脚本部署此功能；后续升级也从 fork 源码重新构建。
+本指南只适用于包含 GitHub 账户功能的 fork，介绍从源码构建和部署。不要使用上游 `SubBoost/subboost` 的镜像、安装脚本或更新源。
+
+`subboost update` 按 `.env` 中的 `SUBBOOST_RELEASE_URL` 选择更新源。由官方安装脚本安装的实例可能仍指向上游，执行前必须改为 `https://github.com/laplacesc/subboost/releases/latest/download/release.json`，否则会更新到无法读取迁移后账户结构的官方版本。
+
+用本仓库 Release 的 `install.sh` 安装的实例默认指向本仓库，可直接用 `subboost update` 升级；启用 GitHub 登录时，把下文两项 OAuth 配置写入安装目录的 `.env`，再执行 `subboost restart`。
 
 ## 从源码部署
 
@@ -31,7 +35,7 @@ fork_compose logs app
    GITHUB_OAUTH_CLIENT_SECRET=<GitHub OAuth App Client Secret>
    ```
 
-   这两项由 fork 的 Compose 覆盖文件传给 `app` 容器，仅在运行时使用。不要提交 `.env` 或分享带有环境值的 Compose 输出。
+   这两项由 Compose 传给 `app` 容器，仅在运行时使用。不要提交 `.env` 或分享带有环境值的 Compose 输出。
 3. 运行 `fork_compose up -d app` 应用配置。密码管理员已初始化且两项都有值后，登录页才显示 GitHub 入口。缺任一项不会影响初始化或密码登录；要关闭新的 GitHub 登录，清空两项并再次运行该命令。关闭后不会删除已创建的账户。
 
 开启后，任何能完成 GitHub 授权并访问本站的人都能注册，首次登录自动获得 Level 1。等级只限制每个账户的资源数量，不是注册白名单，也不限制全站用量；删除账户也不会阻止同一用户再次注册。
