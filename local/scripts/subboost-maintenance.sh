@@ -67,7 +67,7 @@ check_web_update_config() {
 
 official_web_update_asset() {
   local url="$1" filename="$2"
-  local prefix='^https://github\.com/[Ss]ub[Bb]oost/subboost/releases/(download/v[0-9]+\.[0-9]+\.[0-9]+|latest/download)/'
+  local prefix='^https://github\.com/laplacesc/subboost/releases/(download/v[0-9]+\.[0-9]+\.[0-9]+|latest/download)/'
   [[ "$url" == */"$filename" && "${url%/*}/" =~ ${prefix}$ ]]
 }
 

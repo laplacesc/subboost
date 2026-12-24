@@ -660,6 +660,38 @@ SH
     expect(result.stdout).toContain("legacy-settings-preserved");
   }, 40_000);
 
+  it("accepts web updates only from this repository's stable releases", () => {
+    const result = runBash(`
+      set -Eeuo pipefail
+      export SUBBOOST_HOME="$(mktemp -d)" SUBBOOST_SCRIPT_SOURCE_ONLY=1
+      trap 'rm -rf "$SUBBOOST_HOME"' EXIT
+      export TMPDIR="$SUBBOOST_HOME"
+      source local/scripts/subboost.sh
+      load_maintenance_module
+      printf 'services: {}\\n' > "$COMPOSE_FILE"
+      download_to_temp() { cp "$COMPOSE_FILE" "$2"; }
+      check() {
+        printf 'SUBBOOST_RELEASE_URL=%s/release.json\\nSUBBOOST_COMPOSE_URL=%s/docker-compose.image.yml\\n' "$1" "$2" > "$ENV_FILE"
+        if (check_web_update_release) 2>/dev/null; then printf 'accept %s %s\\n' "$1" "$2"; else printf 'reject %s %s\\n' "$1" "$2"; fi
+      }
+      fork=https://github.com/laplacesc/subboost/releases
+      upstream=https://github.com/SubBoost/subboost/releases
+      check "$fork/latest/download" "$fork/download/v1.0.2"
+      check "$fork/download/v1.0.2" "$fork/latest/download"
+      check "$upstream/latest/download" "$upstream/download/v2.12.0"
+      check "$upstream/latest/download" "$fork/download/v1.0.2"
+      check "$fork/latest/download" "$upstream/download/v2.12.0"
+      check "$fork/download/dev" "$fork/download/dev"
+      check "https://github.com/laplacesc/subboost-x/releases/latest/download" "$fork/latest/download"
+      check "https://github.com.example.com/laplacesc/subboost/releases/latest/download" "$fork/latest/download"
+      check "http://github.com/laplacesc/subboost/releases/latest/download" "$fork/latest/download"
+    `);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(result.stdout.trim().split("\n").map((line) => line.split(" ")[0])).toEqual([
+      "accept", "accept", ...Array(7).fill("reject"),
+    ]);
+  }, shellTimeout(20_000));
+
   it("returns a failed handoff before touching Docker or installed files", () => {
     const result = firstUpdateScenario("handoff-fails");
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
