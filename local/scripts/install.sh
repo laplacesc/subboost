@@ -629,7 +629,7 @@ main() {
       final_url="${current_url:-$(prompt '输入已配置 HTTPS 的反向代理地址（例如 https://local.subboost.test）: ' '')}"
       final_url="${final_url%/}"
       valid_web_url "$final_url" https || die "请输入有效的 HTTPS 地址，不能包含路径。"
-      warn "请自行配置 HTTPS 证书和反向代理，将请求转发到 http://127.0.0.1:$selected_port；安装器不会配置 TLS。"
+      warn "请自行配置 HTTPS 证书和反向代理，将请求转发到 http://127.0.0.1:${selected_port}；安装器不会配置 TLS。"
       ;;
     public-http)
       final_url="${current_url:-$(prompt '输入服务器地址（HTTP）: ' "http://$(detect_public_host)")}"
