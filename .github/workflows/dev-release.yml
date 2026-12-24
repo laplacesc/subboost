@@ -34,8 +34,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${GITHUB_REF_NAME}" != "ryan/dev" ]; then
-            echo "Dev release must run from ryan/dev, got ${GITHUB_REF_NAME}." >&2
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Dev release must run from main, got ${GITHUB_REF}." >&2
             exit 1
           fi
           release_version="$(node -p "require('./package.json').version")"
@@ -221,7 +221,7 @@ jobs:
           # dev — $(date -u +%F)
 
           ## 重点变化
-          - 跟随 \`ryan/dev\` 分支的自动预发布，内容会被后续构建覆盖，不是稳定版本。
+          - 从 \`main\` 分支手动触发的预发布，内容会被后续构建覆盖，不是稳定版本。
           - 提交：${GITHUB_SHA}
           - 镜像标签：\`${IMAGE_NAME}:dev\`
           - 镜像摘要：\`${IMAGE_NAME}@${IMAGE_DIGEST}\`
