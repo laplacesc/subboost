@@ -605,10 +605,10 @@ JSON
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Detected old fixed release update source");
-    expect(result.stdout).toContain("https://github.com/SubBoost/subboost/releases/latest/download/release.json");
+    expect(result.stdout).toContain("https://github.com/laplacesc/subboost/releases/latest/download/release.json");
     expect(result.stdout).toContain("pull_image=new-image");
     expect(result.stdout).toContain(
-      "SUBBOOST_RELEASE_URL=https://github.com/SubBoost/subboost/releases/latest/download/release.json"
+      "SUBBOOST_RELEASE_URL=https://github.com/laplacesc/subboost/releases/latest/download/release.json"
     );
   }, shellTimeout(10_000));
 

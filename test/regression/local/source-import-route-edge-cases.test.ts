@@ -31,7 +31,16 @@ function request(pathname: string, body: unknown) {
 describe("local source-import route edge behavior", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getCurrentAdmin.mockResolvedValue({ id: "admin-1", username: "admin" });
+    mocks.getCurrentAdmin.mockResolvedValue({
+      id: "admin-1",
+      username: "admin",
+      kind: "PASSWORD",
+      level: 4,
+      githubId: null,
+      githubLogin: null,
+      displayName: null,
+      avatarUrl: null,
+    });
     mocks.importSourceUrlDirect.mockResolvedValue({
       ok: true,
       content: "ss://node",
@@ -69,11 +78,14 @@ describe("local source-import route edge behavior", () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(mocks.importSourceUrlDirect).toHaveBeenCalledWith({
-      url: "",
-      userinfoUrl: undefined,
-      userinfoUserAgent: undefined,
-    });
+    expect(mocks.importSourceUrlDirect).toHaveBeenCalledWith(
+      {
+        url: "",
+        userinfoUrl: undefined,
+        userinfoUserAgent: undefined,
+      },
+      "admin-1",
+    );
   });
 
   it("maps a format failure without an HTTP status to a bad request", async () => {

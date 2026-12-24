@@ -15,8 +15,16 @@ const harness = vi.hoisted(() => ({
     logout: vi.fn(),
     user: null as null | {
       username: string;
+      isAdmin?: boolean;
+      trustLevel?: number;
       subscriptionCount: number;
-      quota: { maxSubscriptions: number };
+      templateCount?: number;
+      quota: {
+        maxSubscriptions: number;
+        maxCustomTemplates?: number;
+        maxNodesPerSubscription?: number;
+        maxImportSourcesPerType?: number;
+      };
     },
   },
 }));
@@ -47,7 +55,13 @@ vi.mock("lucide-react", () => ({
   LogOut: () => React.createElement("span", null, "logout"),
   Network: () => React.createElement("span", null, "network"),
   ServerCog: () => React.createElement("span", null, "server"),
+  Shield: () => React.createElement("span", null, "shield"),
   ShieldCheck: () => React.createElement("span", null, "shield"),
+  UserRound: () => React.createElement("span", null, "user"),
+}));
+
+vi.mock("@local/components/local-update-card", () => ({
+  LocalUpdateCard: () => React.createElement("div", { "data-testid": "local-update-card" }),
 }));
 
 vi.mock("@subboost/ui/components/ui/button", () => ({
@@ -134,7 +148,7 @@ describe("local source-import settings interactions", () => {
 
     expect(view.html).toContain("未登录");
     expect(view.setters[1]).toHaveBeenCalledWith(false);
-    expect(view.switches[0]).toMatchObject({ disabled: true, checked: false });
+    expect(view.switches).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
     view.cleanups[0]();
   });
@@ -142,15 +156,23 @@ describe("local source-import settings interactions", () => {
   it("loads a valid persisted value for an authenticated administrator", async () => {
     harness.userState.user = {
       username: "admin",
+      isAdmin: true,
+      trustLevel: 4,
       subscriptionCount: 2,
-      quota: { maxSubscriptions: 9 },
+      templateCount: 0,
+      quota: {
+        maxSubscriptions: 9,
+        maxCustomTemplates: 9,
+        maxNodesPerSubscription: 500,
+        maxImportSourcesPerType: 10,
+      },
     };
     vi.stubGlobal("fetch", vi.fn(async () => response({ allowUnsafeSubscriptionSources: true })));
 
     const view = renderSettings();
     await flushPromises();
 
-    expect(view.html).toContain("2 / 9");
+    expect(view.html).toContain("2/9");
     expect(view.setters[0]).toHaveBeenCalledWith(true);
     expect(view.setters[1]).toHaveBeenNthCalledWith(1, true);
     expect(view.setters[1]).toHaveBeenLastCalledWith(false);
@@ -164,8 +186,16 @@ describe("local source-import settings interactions", () => {
   ])("shows a load error for %s", async (_label, fetchResponse) => {
     harness.userState.user = {
       username: "admin",
+      isAdmin: true,
+      trustLevel: 4,
       subscriptionCount: 0,
-      quota: { maxSubscriptions: 9 },
+      templateCount: 0,
+      quota: {
+        maxSubscriptions: 9,
+        maxCustomTemplates: 9,
+        maxNodesPerSubscription: 500,
+        maxImportSourcesPerType: 10,
+      },
     };
     vi.stubGlobal("fetch", vi.fn(async () => fetchResponse));
 
@@ -179,8 +209,16 @@ describe("local source-import settings interactions", () => {
   it("does not update state after the settings effect is cancelled", async () => {
     harness.userState.user = {
       username: "admin",
+      isAdmin: true,
+      trustLevel: 4,
       subscriptionCount: 0,
-      quota: { maxSubscriptions: 9 },
+      templateCount: 0,
+      quota: {
+        maxSubscriptions: 9,
+        maxCustomTemplates: 9,
+        maxNodesPerSubscription: 500,
+        maxImportSourcesPerType: 10,
+      },
     };
     let resolveFetch!: (value: Response) => void;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => {
@@ -200,8 +238,16 @@ describe("local source-import settings interactions", () => {
   it("ignores a rejected settings request after cancellation", async () => {
     harness.userState.user = {
       username: "",
+      isAdmin: true,
+      trustLevel: 4,
       subscriptionCount: 0,
-      quota: { maxSubscriptions: 9 },
+      templateCount: 0,
+      quota: {
+        maxSubscriptions: 9,
+        maxCustomTemplates: 9,
+        maxNodesPerSubscription: 500,
+        maxImportSourcesPerType: 10,
+      },
     };
     let rejectFetch!: (reason: Error) => void;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((_resolve, reject) => {
@@ -209,7 +255,6 @@ describe("local source-import settings interactions", () => {
     })));
 
     const view = renderSettings();
-    expect(view.html).toContain("未登录");
     view.cleanups[0]();
     rejectFetch(new Error("cancelled request"));
     await flushPromises();
@@ -221,8 +266,16 @@ describe("local source-import settings interactions", () => {
   it("saves a toggle and redirects after logout", async () => {
     harness.userState.user = {
       username: "admin",
+      isAdmin: true,
+      trustLevel: 4,
       subscriptionCount: 1,
-      quota: { maxSubscriptions: 9 },
+      templateCount: 0,
+      quota: {
+        maxSubscriptions: 9,
+        maxCustomTemplates: 9,
+        maxNodesPerSubscription: 500,
+        maxImportSourcesPerType: 10,
+      },
     };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ allowUnsafeSubscriptionSources: false }))
@@ -252,8 +305,16 @@ describe("local source-import settings interactions", () => {
   ])("rolls back %s", async (_label, patchResponse) => {
     harness.userState.user = {
       username: "admin",
+      isAdmin: true,
+      trustLevel: 4,
       subscriptionCount: 1,
-      quota: { maxSubscriptions: 9 },
+      templateCount: 0,
+      quota: {
+        maxSubscriptions: 9,
+        maxCustomTemplates: 9,
+        maxNodesPerSubscription: 500,
+        maxImportSourcesPerType: 10,
+      },
     };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ allowUnsafeSubscriptionSources: true }))

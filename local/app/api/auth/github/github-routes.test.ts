@@ -108,4 +108,12 @@ describe("GitHub auth routes", () => {
     expect(response.headers.get("location")).toBe(`${APP}/login?error=github`);
     expect(mocks.completeGithubOAuth).not.toHaveBeenCalled();
   });
+
+  it("rate limits trusted clients after repeated GitHub login starts", async () => {
+    const req = () => Object.assign(new Request(`${APP}/api/auth/github`), { ip: "203.0.113.55" });
+    for (let i = 0; i < 30; i += 1) {
+      expect((await start(req())).status).toBe(303);
+    }
+    expect((await start(req())).status).toBe(429);
+  });
 });

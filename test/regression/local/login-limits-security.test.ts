@@ -31,7 +31,13 @@ describe("local login protection", () => {
     vi.stubEnv("TRUST_PROXY_HEADERS", "false");
     clearLocalRateLimitsForTests();
     vi.clearAllMocks();
-    mocks.findUnique.mockResolvedValue({ id: "1", username: "admin", passwordHash: "hash" });
+    mocks.findUnique.mockResolvedValue({
+      id: "1",
+      username: "admin",
+      passwordHash: "hash",
+      accountKind: "PASSWORD",
+      accountLevel: 4,
+    });
     mocks.update.mockResolvedValue({});
     mocks.compare.mockImplementation(async (password: string) => password === "correct");
   });

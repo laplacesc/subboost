@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE_NAME: ghcr.io/subboost/subboost
+  IMAGE_NAME: ghcr.io/laplacesc/subboost
 
 jobs:
   meta:
@@ -200,14 +200,13 @@ jobs:
             --image-tag "${IMAGE_NAME}:${GITHUB_REF_NAME}" \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
 
-      - name: Create draft GitHub Release
+      - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "SubBoost ${GITHUB_REF_NAME}" \
             --notes-file docs/release-notes.md \
-            --draft \
             dist/release-assets/release.json \
             dist/release-assets/install.sh \
             dist/release-assets/docker-compose.image.yml \

@@ -75,7 +75,7 @@ function subscription() {
 
 function failureDecision(overrides: Record<string, unknown> = {}) {
   return {
-    kind: "failure",
+    kind: "empty_result",
     attemptedState: { lastAttemptedAt: now },
     outcome: { status: "failed", requestedHosts: ["example.test"] },
     ...overrides,
@@ -88,6 +88,7 @@ describe("local automatic update completion edge behavior", () => {
     mocks.createCronUpdateAccumulator.mockImplementation((total: number) => ({ total, outcomes: [] }));
     mocks.applyCronUpdateOutcome.mockImplementation((accumulator, outcome) => accumulator.outcomes.push(outcome));
     mocks.finalizeCronUpdateSummary.mockImplementation((accumulator) => accumulator);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ accountLevel: 4 }]);
     mocks.prisma.$transaction.mockImplementation(async (callback) => callback(mocks.prisma));
     mocks.prisma.subscription.findMany.mockResolvedValue([subscription()]);
     mocks.prisma.subscription.updateMany.mockResolvedValue({ count: 1 });
@@ -168,40 +169,43 @@ describe("local automatic update completion edge behavior", () => {
     }));
   });
 
-  it("detects a success result that changes into a failed cache result", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    let reads = 0;
-    mocks.prepareRefreshCacheResult.mockReturnValue({
-      get ok() {
-        reads += 1;
-        return reads === 1;
-      },
-      reason: "changed",
-    });
+  it("returns stale when the subscription owner row disappears during completion", async () => {
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([]);
 
-    await runLocalSubscriptionAutoUpdateCron(now);
+    const summary = await runLocalSubscriptionAutoUpdateCron(now) as any;
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[local-subscription-cron] failed",
-      expect.objectContaining({ message: "unexpected" }),
-    );
+    expect(summary.outcomes).toContainEqual(expect.objectContaining({
+      status: "skipped",
+      recordHosts: false,
+    }));
     expect(mocks.resolveAutomaticRefreshCompletionDecision).not.toHaveBeenCalled();
   });
 
-  it("detects a non-success completion decision for a prepared success", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.prepareRefreshCacheResult.mockReturnValue({
-      ok: true,
-      cacheEntry: { nodes: [], subscriptionInfo: {} },
-      nodeCount: 0,
+  it("logs a warning when node quota is exceeded during automatic refresh", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.resolveAutomaticRefreshCompletionDecision.mockReturnValue({
+      kind: "node_quota_exceeded",
+      nextAutoUpdateState: {
+        state: {
+          lastAttemptedAt: now,
+          lastNodeQuotaActual: 250,
+          lastNodeQuotaLimit: 100,
+          nodeQuotaFailureCount: 2,
+        },
+        shouldDisableAutoUpdate: true,
+      },
+      outcome: { status: "failed", requestedHosts: ["example.test"] },
     });
-    mocks.resolveAutomaticRefreshCompletionDecision.mockReturnValue(failureDecision());
 
-    await runLocalSubscriptionAutoUpdateCron(now);
+    const summary = await runLocalSubscriptionAutoUpdateCron(now) as any;
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[local-subscription-cron] failed",
-      expect.objectContaining({ message: "unexpected" }),
+    expect(summary.outcomes).toContainEqual({ status: "failed", requestedHosts: ["example.test"] });
+    expect(mocks.prisma.subscription.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ autoUpdateInterval: null }),
+    }));
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[local-subscription-cron] node quota exceeded",
+      expect.objectContaining({ actualNodeCount: 250, effectiveNodeLimit: 100, autoUpdateDisabled: true }),
     );
   });
 

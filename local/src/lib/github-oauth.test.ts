@@ -177,6 +177,44 @@ describe("GitHub OAuth flow", () => {
       completeGithubOAuth({ config, url: callbackUrl({ code: "abc", state }), stateCookie })
     ).rejects.toMatchObject({ reason: "upstream_unreachable" });
   });
+
+  it("rejects malformed upstream JSON, invalid profile payload, and incomplete state JWT", async () => {
+    const { stateCookie, state } = await begin();
+    fetchMock.mockResolvedValueOnce(new Response("not-json", { status: 200 }));
+    await expect(
+      completeGithubOAuth({ config, url: callbackUrl({ code: "abc", state }), stateCookie })
+    ).rejects.toMatchObject({ reason: "upstream_invalid_json" });
+
+    const second = await begin();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+      .mockResolvedValueOnce(jsonResponse(null));
+    await expect(
+      completeGithubOAuth({ config, url: callbackUrl({ code: "abc", state: second.state }), stateCookie: second.stateCookie })
+    ).rejects.toMatchObject({ reason: "profile_invalid" });
+
+    const third = await begin();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+      .mockResolvedValueOnce(jsonResponse({ id: 4242, login: "octo", name: "   ", avatar_url: "http://insecure.example/a.png" }));
+    await expect(
+      completeGithubOAuth({ config, url: callbackUrl({ code: "abc", state: third.state }), stateCookie: third.stateCookie })
+    ).resolves.toMatchObject({ account: { id: "acc-1" } });
+
+    const key = new TextEncoder().encode("test-jwt-secret-for-github-oauth-0001:github-oauth-state");
+    const incomplete = await new SignJWT({ state: "s" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuer("subboost-local-github-oauth")
+      .setJti("j-incomplete")
+      .setExpirationTime("10m")
+      .sign(key);
+    await expect(
+      completeGithubOAuth({ config, url: callbackUrl({ code: "abc", state: "s" }), stateCookie: incomplete })
+    ).rejects.toMatchObject({ reason: "state_invalid" });
+
+    vi.stubEnv("APP_URL", "not a valid url");
+    expect(sanitizeReturnPath("/dashboard")).toBe("/dashboard");
+  });
 });
 
 describe("upsertGithubAccount", () => {

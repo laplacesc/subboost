@@ -1,6 +1,6 @@
 {
   "name": "subboost",
-  "version": "2.12.0",
+  "version": "1.0.0",
   "license": "AGPL-3.0-only",
   "private": true,
   "engines": {
@@ -13,8 +13,8 @@
   "scripts": {
     "dev": "npm --workspace @subboost/local run dev",
     "build": "npm --workspace @subboost/local run build",
-    "test:unit": "vitest run",
-    "test:coverage": "vitest run --config vitest.coverage.ts --coverage",
+    "test:unit": "npm run local:db:generate && vitest run",
+    "test:coverage": "npm run local:db:generate && vitest run --config vitest.coverage.ts --coverage",
     "test:core": "vitest run --config vitest.core.config.ts",
     "lint": "eslint local packages --max-warnings=0 && npm run check:ui-consistency",
     "check:ui-consistency": "node scripts/check-ui-consistency.cjs packages local",

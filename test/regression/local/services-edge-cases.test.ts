@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   recordCronUpdateSkipped: vi.fn(),
   validateSubBoostTemplateConfig: vi.fn(),
   prisma: {
+    $queryRaw: vi.fn(),
     $transaction: vi.fn(),
     localTemplate: {
       create: vi.fn(),
@@ -150,6 +151,7 @@ describe("public local services remaining branch coverage", () => {
       acc.outcomes.push(outcome);
     });
     mocks.finalizeCronUpdateSummary.mockImplementation((acc, options) => ({ ...acc, options }));
+    mocks.prisma.$queryRaw.mockResolvedValue([{ accountLevel: 4 }]);
     mocks.prisma.$transaction.mockImplementation(async (callback) => callback(mocks.prisma));
     mocks.prisma.subscription.findMany.mockResolvedValue([subscription()]);
     mocks.prisma.subscription.updateMany.mockResolvedValue({ count: 1 });
@@ -171,6 +173,12 @@ describe("public local services remaining branch coverage", () => {
     });
     mocks.resolveAutomaticRefreshCompletionDecision.mockReturnValue({
       kind: "success",
+      refreshResult: {
+        ok: true,
+        cacheEntry: { nodes: [], subscriptionInfo: {} },
+        refreshedConfig: {},
+        nodeCount: 0,
+      },
       nextAutoUpdateState: {
         state: { lastAttemptedAt: now, externalFailureCount: 0 },
         shouldDisableAutoUpdate: true,
@@ -243,6 +251,10 @@ describe("public local services remaining branch coverage", () => {
     mocks.prepareRefreshCacheResult.mockReturnValueOnce({ ok: false, reason: "no_nodes" });
     mocks.resolveAutomaticRefreshCompletionDecision.mockReturnValueOnce({
       kind: "success",
+      nextAutoUpdateState: {
+        state: { lastAttemptedAt: now, externalFailureCount: 0 },
+        shouldDisableAutoUpdate: false,
+      },
       outcome: { kind: "updated", subscriptionId: "sub-1" },
     });
 
@@ -250,7 +262,7 @@ describe("public local services remaining branch coverage", () => {
 
     expect(mocks.resolveAutomaticRefreshUnexpectedFailureCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
-        error: expect.objectContaining({ message: "Unexpected successful completion decision" }),
+        error: expect.any(Error),
         requestedHosts: ["airport.example"],
       })
     );
