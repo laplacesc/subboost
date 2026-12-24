@@ -2,23 +2,6 @@ name: Dev Release
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - ryan/dev
-    paths:
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/dev-release.yml"
-      - ".github/workflows/release.yml"
-      - "eslint.config.mjs"
-      - "local/**"
-      - "package-lock.json"
-      - "package.json"
-      - "packages/**"
-      - "scripts/**"
-      - "tsconfig.json"
-      - "vitest.config.ts"
-      - "vitest.coverage.ts"
-      - "vitest.core.config.ts"
 
 permissions:
   contents: write
