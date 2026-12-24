@@ -60,7 +60,7 @@ npm run check:local-app
 
 - 在线入口：[https://subboost.org](https://subboost.org)
 - 部署文档：[https://docs.subboost.org](https://docs.subboost.org)
-- 发行公告：[docs/release-notes.md](./docs/release-notes.md)
+- 发行公告：[docs/releases](./docs/releases)
 - 更新日志：[https://subboost.org/faq](https://subboost.org/faq)
 - 论坛反馈：[LINUX DO](https://linux.do/) & [IDC Flare](https://idcflare.com/)
 

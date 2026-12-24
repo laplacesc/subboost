@@ -60,7 +60,7 @@ npm run check:local-app
 
 - Online entry: [https://subboost.org](https://subboost.org)
 - Deployment docs: [https://docs.subboost.org](https://docs.subboost.org)
-- Release announcements: [docs/release-notes.md](./docs/release-notes.md)
+- Release announcements: [docs/releases](./docs/releases)
 - Changelog: [https://subboost.org/faq](https://subboost.org/faq)
 - Forum feedback: [LINUX DO](https://linux.do/) & [IDC Flare](https://idcflare.com/).
 

@@ -42,6 +42,7 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${release_version}" >&2
             exit 1
           fi
+          node scripts/check-release-notes.mjs "${GITHUB_REF_NAME}"
           short_sha="${GITHUB_SHA::12}"
           echo "release_version=${release_version}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
@@ -204,9 +205,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          title="$(node scripts/check-release-notes.mjs "${GITHUB_REF_NAME}")"
+          (cd dist/release-assets && sha256sum release.json install.sh docker-compose.image.yml subboost-manager > SHA256SUMS.txt)
           gh release create "${GITHUB_REF_NAME}" \
-            --title "SubBoost ${GITHUB_REF_NAME}" \
-            --notes-file docs/release-notes.md \
+            --title "${title}" \
+            --notes-file "docs/releases/${GITHUB_REF_NAME}.md" \
+            dist/release-assets/SHA256SUMS.txt \
             dist/release-assets/release.json \
             dist/release-assets/install.sh \
             dist/release-assets/docker-compose.image.yml \
