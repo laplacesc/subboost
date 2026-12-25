@@ -218,8 +218,6 @@ jobs:
           set -euo pipefail
           notes_file="docs/releases/dev.md"
           cat > "$notes_file" <<EOF
-          # dev — $(date -u +%F)
-
           ## 重点变化
           - 从 \`main\` 分支手动触发的预发布，内容会被后续构建覆盖，不是稳定版本。
           - 提交：${GITHUB_SHA}
@@ -229,12 +227,12 @@ jobs:
           ## 贡献者
           本次构建由 @${GITHUB_ACTOR} 触发。查看 [完整变更日志](https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA})。
           EOF
-          title="$(node scripts/check-release-notes.mjs dev)"
+          node scripts/check-release-notes.mjs dev
           (cd dist/release-assets && sha256sum release.json install.sh docker-compose.image.yml subboost-manager > SHA256SUMS.txt)
 
           if gh release view dev >/dev/null 2>&1; then
             gh release edit dev \
-              --title "$title" \
+              --title dev \
               --notes-file "$notes_file" \
               --prerelease \
               --draft=false
@@ -247,7 +245,7 @@ jobs:
               --clobber
           else
             gh release create dev \
-              --title "$title" \
+              --title dev \
               --notes-file "$notes_file" \
               --prerelease \
               --latest=false \
