@@ -228,7 +228,7 @@ jobs:
           本次构建由 @${GITHUB_ACTOR} 触发。查看 [完整变更日志](https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA})。
           EOF
           node scripts/check-release-notes.mjs dev
-          (cd dist/release-assets && sha256sum release.json install.sh docker-compose.image.yml subboost-manager > SHA256SUMS.txt)
+          (cd dist/release-assets && sha256sum release.json install.sh docker-compose.image.yml subboost-manager > subboost_dev_checksums.txt)
 
           if gh release view dev >/dev/null 2>&1; then
             gh release edit dev \
@@ -237,7 +237,7 @@ jobs:
               --prerelease \
               --draft=false
             gh release upload dev \
-              dist/release-assets/SHA256SUMS.txt \
+              dist/release-assets/subboost_dev_checksums.txt \
               dist/release-assets/release.json \
               dist/release-assets/install.sh \
               dist/release-assets/docker-compose.image.yml \
@@ -250,7 +250,7 @@ jobs:
               --prerelease \
               --latest=false \
               --verify-tag \
-              dist/release-assets/SHA256SUMS.txt \
+              dist/release-assets/subboost_dev_checksums.txt \
               dist/release-assets/release.json \
               dist/release-assets/install.sh \
               dist/release-assets/docker-compose.image.yml \
