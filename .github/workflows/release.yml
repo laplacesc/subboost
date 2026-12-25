@@ -208,7 +208,7 @@ jobs:
           node scripts/check-release-notes.mjs "${GITHUB_REF_NAME}"
           (cd dist/release-assets && sha256sum release.json install.sh docker-compose.image.yml subboost-manager > SHA256SUMS.txt)
           gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME} — $(TZ=Asia/Shanghai date +%F)" \
             --notes-file "docs/releases/${GITHUB_REF_NAME}.md" \
             dist/release-assets/SHA256SUMS.txt \
             dist/release-assets/release.json \

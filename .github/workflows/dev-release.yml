@@ -232,7 +232,7 @@ jobs:
 
           if gh release view dev >/dev/null 2>&1; then
             gh release edit dev \
-              --title dev \
+              --title "dev — $(TZ=Asia/Shanghai date +%F)" \
               --notes-file "$notes_file" \
               --prerelease \
               --draft=false
@@ -245,7 +245,7 @@ jobs:
               --clobber
           else
             gh release create dev \
-              --title dev \
+              --title "dev — $(TZ=Asia/Shanghai date +%F)" \
               --notes-file "$notes_file" \
               --prerelease \
               --latest=false \
